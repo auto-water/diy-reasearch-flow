@@ -1,0 +1,66 @@
+{
+  "domain": "工单标签清洗",
+  "description": "将工单标签转为大写，删除开头的 ID: 或 REF:，裁掉首尾空白并合并内部空白。其他符号保留。按字符串完全一致计分。",
+  "synthetic": true,
+  "agents": [
+    {
+      "id": "edge",
+      "source": "内置规则基线，处理首尾空格",
+      "initial": [
+        "trim"
+      ]
+    },
+    {
+      "id": "space",
+      "source": "内置规则基线，处理连续空格",
+      "initial": [
+        "squeeze"
+      ]
+    }
+  ],
+  "benchmarks": [
+    {
+      "id": "labels",
+      "source": "内置人工构造样本，仅用于检查流程",
+      "cases": [
+        {"id":"c01","split":"dev","input":" Alpha ","target":"ALPHA"},
+        {"id":"c02","split":"dev","input":"D  E","target":"D E"},
+        {"id":"c03","split":"dev","input":"Zip","target":"ZIP"},
+        {"id":"c04","split":"dev","input":" ABC","target":"ABC"},
+        {"id":"c05","split":"dev","input":" Cat  4  ","target":"CAT 4"},
+        {"id":"c06","split":"dev","input":"foo B","target":"FOO B"},
+        {"id":"c07","split":"dev","input":"Q  R","target":"Q R"},
+        {"id":"c08","split":"dev","input":" HI ","target":"HI"},
+        {"id":"c09","split":"validation","input":" book ","target":"BOOK"},
+        {"id":"c10","split":"validation","input":"ID: x,y","target":"X,Y"},
+        {"id":"c11","split":"validation","input":"Y  6","target":"Y 6"},
+        {"id":"c12","split":"validation","input":"s-k","target":"S-K"},
+        {"id":"c13","split":"validation","input":" 42  ","target":"42"},
+        {"id":"c14","split":"validation","input":"Route","target":"ROUTE"},
+        {"id":"c15","split":"pilot","input":"red  hat","target":"RED HAT"},
+        {"id":"c16","split":"pilot","input":"ref: hub","target":"HUB"},
+        {"id":"c17","split":"pilot","input":" box  5","target":"BOX 5"},
+        {"id":"c18","split":"pilot","input":" A   C ","target":"A C"},
+        {"id":"c19","split":"pilot","input":"Hall","target":"HALL"},
+        {"id":"c20","split":"pilot","input":"Plain","target":"PLAIN"},
+        {"id":"c21","split":"test","input":" blue 2 ","target":"BLUE 2"},
+        {"id":"c22","split":"test","input":"PIN  77","target":"PIN 77"},
+        {"id":"c23","split":"test","input":"ref: zone  8","target":"ZONE 8"},
+        {"id":"c24","split":"test","input":"ID：j-a","target":"J-A"},
+        {"id":"c25","split":"test","input":"q  17","target":"Q 17"},
+        {"id":"c26","split":"test","input":"  ALPHA 3 ","target":"ALPHA 3"}
+      ]
+    }
+  ],
+  "edits": {
+    "trim": "裁掉首尾空白",
+    "squeeze": "把连续空白变为一个空格",
+    "upper": "字母大写",
+    "lower": "字母小写",
+    "drop_label": "去掉开头的 ID 或 REF 及其冒号"
+  },
+  "optimizers": [
+    "gepa",
+    "grasp"
+  ]
+}
