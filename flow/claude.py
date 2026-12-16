@@ -9,10 +9,19 @@ from pathlib import Path
 MODEL = "claude-opus-5-5"
 BASE = "https://coderelay.cn"
 PROVIDERS = Path.home() / ".config/issta-agent-reliability/providers.env"
+REQUEST_TOKENS = 100000
 
 
 class ModelError(RuntimeError):
     pass
+
+
+def receipt_tokens(receipt):
+    counts = receipt.get("tokens")
+    if (receipt.get("model") != MODEL or not isinstance(counts, dict) or not counts
+            or any(type(v) is not int or v < 0 for v in counts.values()) or not sum(counts.values())):
+        raise ModelError("Missing or invalid model receipt")
+    return sum(counts.values())
 
 
 def credential():

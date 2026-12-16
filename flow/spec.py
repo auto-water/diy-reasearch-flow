@@ -42,10 +42,14 @@ class Pack(Record):
     agents: list[Agent] = Field(min_length=1)
     benchmarks: list[Benchmark] = Field(min_length=1)
     edits: dict[Key, str] = Field(min_length=1)
-    optimizers: list[Literal["gepa", "grasp"]] = Field(default_factory=lambda: ["gepa", "grasp"], min_length=1)
+    optimizers: list[Key] = Field(default_factory=lambda: ["gepa", "grasp"], min_length=1)
+    updater_task_family: Key = "normalization"
 
     @model_validator(mode="after")
     def valid(self):
+        from .registry import resolve
+        for method in self.optimizers:
+            resolve("text", method)
         for names in ([a.id for a in self.agents], [b.id for b in self.benchmarks], self.optimizers):
             if len(set(names)) != len(names):
                 raise ValueError("Duplicate agent, benchmark or optimizer identifier")

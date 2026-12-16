@@ -1,14 +1,35 @@
 # DIY Research Flow
 
-个人用单轮研究工具。一次研究对应一个目录。通过 Claude Agent SDK 调用 CodeRelay 的 `claude-opus-5-5`，提出改动、从实际观察形成问题、设计合成系统。程序负责执行、打分、冻结、恢复和复核。不会用上一项研究的成功案例改写自己。
+个人用单轮研究工具。一次研究对应一个目录。程序负责执行、打分、冻结、恢复和复核，各次研究互相独立。可使用本地流程，也可显式启用 Claude Agent SDK 和 CodeRelay 的 `claude-opus-5-5`。
 
-## 先跑一次
+## 安装和运行
 
 使用 macOS 或 Linux，Python 3.11 至 3.13。当前在 macOS arm64 和 Python 3.12 验证。以下命令都在仓库根目录执行。已创建环境时可直接使用 `.venv/bin/python`。
 
 ```bash
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
+```
+
+### 多轮环境评测（v2）
+
+推荐从[手写数字任务包](examples/optical/README.md)开始。两条命令分别运行中性自检和完整本地研究，都不调用付费服务。每条 `run` 命令使用新目录。
+
+```bash
+.venv/bin/python -m flow run runs/neutral --engine offline --pack examples/optical/pack.json
+.venv/bin/python -m flow run runs/digits --engine local --mode auto --pack examples/optical/pack.json
+.venv/bin/python -m flow verify runs/digits
+```
+
+查看 `runs/digits/report.md`。示例用固定版本的 PocketFlow 运行本地单智能体、协作流程和搭配微调权重的单智能体，按同一题和同一种子比较。可检查分阶段得分、未测到、消融及重复运行。实际测量覆盖本地 JavaScript 适配器和 UCI 数据。真实远程机器与论文系统的复现仍需要各自的独立验证。
+
+含 `"schema_version": 2` 的包自动选择多轮评测，默认引擎为 `local`，默认模式为 `semi`。新版 `offline` 仅运行中性自检。手动确认沿用下面的三个关口。输入契约、插件、凭据、预算和隔离范围见[多轮评测指南](docs/episodes.md)。
+
+### 旧版文本任务（v1）
+
+不传 `--pack` 时仍用原来的文本示例。以下文字中关于 60 秒执行器、精确匹配和两项额度的说明均适用于 v1。
+
+```bash
 .venv/bin/python -m flow run runs/example --mode auto --engine offline
 .venv/bin/python -m flow verify runs/example
 .venv/bin/python -m flow predict runs/example " Warehouse   39 "
@@ -25,7 +46,7 @@ SDK 只使用 Claude 套餐。通过环境变量 `CODERELAY_2_API_KEY` 传入密
 .venv/bin/python -m flow run runs/opus1 --mode auto --engine claude
 ```
 
-`doctor` 发送一次真实请求。默认研究模式为 `semi`，默认引擎为 `claude`。每次决策是独立的 SDK 会话，不开放工具，拒绝返回其他模型名的响应。模型会看到任务说明、候选描述、部分开发集错误和轨迹、验证集汇总、pilot 结果。请只使用可交给该模型服务处理的数据。冻结测试样本不交给提案模型。
+`doctor` 发送一次真实请求。v1 默认研究模式为 `semi`，默认引擎为 `claude`。每次决策是独立的 SDK 会话，不开放工具，拒绝返回其他模型名的响应。v1 决策模型会看到任务说明、候选描述、部分开发集错误和轨迹、验证集汇总、pilot 结果。v2 的提案模型只接收候选信息和开发阶段的失败证据。请只使用可交给该模型服务处理的数据。冻结测试样本不交给提案模型。
 
 ## 半自动
 
@@ -47,7 +68,7 @@ SDK 只使用 Claude 套餐。通过环境变量 `CODERELAY_2_API_KEY` 传入密
 
 可用 `python -m flow stop runs/review --note "终止原因"` 关闭等待中的研究。正在运行时可先按 Ctrl+C 暂停。命令行的 `python` 指当前虚拟环境的解释器。
 
-## 换领域
+## 文献检索和 v1 文本适配
 
 ```bash
 .venv/bin/python -m flow survey runs/literature "text normalization" --limit 5
@@ -70,7 +91,7 @@ SDK 只使用 Claude 套餐。通过环境变量 `CODERELAY_2_API_KEY` 传入密
 
 程序只把 PATH 传给执行器，不会将模型密钥放进请求。外部程序与研究目录处于同一台机器，有当前用户的文件访问权限。接入其他项目时由适配器负责独立环境、资源和外部账单。单次进程等待 60 秒。执行失败、不可用和答错分别记录。未成功加载候选的路径不进入性能统计。
 
-## 预算与恢复
+## v1 预算与恢复
 
 ```bash
 .venv/bin/python -m flow resume runs/opus1 --max-calls 10 --max-evals 3000
@@ -82,6 +103,6 @@ SDK 只使用 Claude 套餐。通过环境变量 `CODERELAY_2_API_KEY` 传入密
 - `state.json` 保存预算、决策、批准与事件。原始输入见 `pack.json`，开发和验证记录见 `search/` 与 `trials/`，问题和独立验证见 `question.json` 与 `pilot.json`，最终配置和结果见 `frozen.json` 与 `results.json`。
 - `verify` 复核已完成的产物和原始预测，不能替代独立复现实验。完成后再尝试其他方案应使用新目录及新的留出数据。目录位于 `runs/` 时默认被 Git 忽略。
 
-## 研究范围
+## v1 研究范围
 
 首版把研究问题限定为单个已测试改动能否给每个符合条件的起点带来净修复。系统可以给出反例和负结果。GEPA 和 GRASP 接受统一的外部提案，保留各自的选择流程，内部反馈使用相同的精确匹配。VeRO 负责原版及候选的独立评分。论文级成本对照、跨环境评估和通用代码合成不在当前示例的验证范围内。研究记录用于下一步设计论文实验。

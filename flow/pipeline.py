@@ -42,8 +42,9 @@ def approve(study, gate, changes=None, feedback=""):
             analysis = study.get("analysis.json")
             base = decision["agent"]
             research.require(base in analysis["initial"])
-            research.subset(decision["append"], [e for e in analysis["mechanisms"]
-                                                 if e not in analysis["initial"][base]], empty=True)
+            initial = analysis["initial"][base]
+            blocked = initial["edits"] if isinstance(initial, dict) else initial
+            research.subset(decision["append"], [e for e in analysis["mechanisms"] if e not in blocked], empty=True)
         for field in allowed - {"agents", "append"}:
             research.note(decision, field)
     state["approvals"][gate] = dict(actor="human", at=now(), decision=decision, feedback=feedback)

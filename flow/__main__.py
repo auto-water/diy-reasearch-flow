@@ -39,11 +39,13 @@ def arguments():
             p.add_argument("--pack", type=Path, default=DEMO)
             p.add_argument("--runner", type=Path, help="Trusted local executable receiving JSON via stdin")
             p.add_argument("--mode", choices=["semi", "auto"], default="semi")
-            p.add_argument("--engine", choices=["claude", "offline"], default="claude")
+            p.add_argument("--engine", choices=["claude", "offline", "local"])
             p.add_argument("--rounds", type=positive, default=2)
         if action in ("run", "resume"):
-            p.add_argument("--max-calls", type=positive, default=8 if action == "run" else None)
-            p.add_argument("--max-evals", type=positive, default=2000 if action == "run" else None)
+            p.add_argument("--max-calls", type=positive)
+            p.add_argument("--max-evals", type=positive)
+            for name in ("agent-tokens", "optimizer-tokens", "wall-s", "episodes"):
+                p.add_argument("--max-" + name, type=positive, help="Episode pack budget")
         if action == "approve":
             p.add_argument("gate", choices=["scope", "question", "design"])
             p.add_argument("--change", type=json.loads, help="JSON object overriding gate fields")
@@ -52,11 +54,23 @@ def arguments():
             p.add_argument("--note", required=True)
         if action == "predict":
             p.add_argument("text")
-    return cli.parse_args()
+    args = cli.parse_args()
+    args.budget = {k: getattr(args, "max_" + k) for k in ("agent_tokens", "optimizer_tokens", "wall_s", "episodes")
+                   if getattr(args, "max_" + k, None) is not None}
+    return args
 
 
 def create(args):
-    pack = Pack.model_validate(read(args.pack))
+    raw = read(args.pack)
+    if raw.get("schema_version") == 2:
+        from .episodes.protocol import create as create_episodes
+        return create_episodes(args, raw)
+    if args.engine == "local" or args.budget:
+        raise Stop("Local episodes and four-book budgets require a v2 pack")
+    pack = Pack.model_validate(raw)
+    args.engine = args.engine or "claude"
+    args.max_calls = args.max_calls or 8
+    args.max_evals = args.max_evals or 2000
     options = {k: getattr(args, k) for k in ("mode", "rounds", "engine", "max_calls", "max_evals")}
     options.update(runner=None, model=claude.MODEL if args.engine == "claude" else None,
                    python=platform.python_version(), packages={k: version(k) for k in
@@ -76,8 +90,13 @@ def create(args):
 def show(study):
     state = study.state
     print(f"{study.path}  [{state['status']}]  {study.options['engine']} · {study.options['mode']}")
-    print(f"SDK sessions {len(state['calls'])}/{study.options['max_calls']} · "
-          f"evaluation reservations {state['evaluations']}/{study.options['max_evals']}")
+    if study.options.get("schema_version") == 2:
+        from .episodes.ledger import totals
+        print(f"Calls {len(state['ledger'])}/{study.options['max_calls']}")
+        print(" · ".join(f"{k} {n}/{state['limits'][k]}" for k, n in totals(state).items()))
+    else:
+        print(f"SDK sessions {len(state['calls'])}/{study.options['max_calls']} · "
+              f"evaluation reservations {state['evaluations']}/{study.options['max_evals']}")
     if state["status"] == "waiting":
         gate = state["gate"]
         print(json.dumps(study.get(gate + ".json"), indent=2, ensure_ascii=False))
@@ -104,12 +123,22 @@ def main():
         return
     with locked(args.study):
         study = Study(args.study)
+        episodic = study.options.get("schema_version") == 2
         if args.cmd == "verify":
-            from .report import verify
+            if episodic:
+                from .episodes.report import verify
+            else:
+                from .report import verify
             verify(study)
-            print("OK · frozen artifacts and completed scores verified")
+            if episodic:
+                print(f"Records verified · study [{study.state['status']}] · "
+                      f"{study.state['evaluations']} episode reservations")
+            else:
+                print("OK · frozen artifacts and completed scores verified")
             return
         if args.cmd == "predict":
+            if episodic:
+                raise Stop("Episode systems use frozen task environments. See results.json.")
             candidate = study.get("frozen.json")["system"]
             if study.options["runner"]:
                 sha = hashlib.sha256(Path(study.options["runner"]).read_bytes()).hexdigest()
@@ -121,11 +150,18 @@ def main():
         if args.cmd == "approve":
             approve(study, args.gate, args.change, args.note)
         if args.cmd == "stop":
-            if study.state["status"] in {"stopped", "complete", "insufficient"}:
+            if study.state["status"] in {"stopped", "complete", "insufficient", "invalid", "calibrated"}:
                 raise Stop("Study is already closed")
             study.state.update(status="stopped", gate=None)
             study.save("stopped", note=args.note)
-        if args.cmd == "resume":
+        if args.cmd == "resume" and episodic:
+            from .episodes.ledger import extend
+            if args.max_evals:
+                args.budget["episodes"] = min(args.max_evals, args.budget.get("episodes", args.max_evals))
+            extend(study, args.budget, args.max_calls)
+        elif args.cmd == "resume":
+            if args.budget:
+                raise Stop("Four-book budgets require a v2 pack")
             for key in ("max_calls", "max_evals"):
                 cap = getattr(args, key)
                 if cap is not None:
@@ -134,10 +170,15 @@ def main():
                     study.options[key] = cap
                     study.save("budget", key=key, value=cap)
         try:
-            run(study)
+            if episodic:
+                from .episodes.protocol import run as run_episodes
+                run_episodes(study)
+            else:
+                run(study)
         except (Exception, KeyboardInterrupt) as exc:
-            study.state["status"] = "paused"
-            study.save("paused", error=type(exc).__name__)
+            if study.state["status"] != "invalid":
+                study.state["status"] = "paused"
+                study.save("paused", error=type(exc).__name__)
             raise
         show(study)
 

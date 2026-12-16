@@ -9,12 +9,12 @@ from grasp import Rollout, Task, run_grasp
 
 from .evaluate import Unavailable, cases, predict
 from .journal import Stop
+from .registry import resolve
 
 
 class Trial(Task):
-    updater_task_family = "normalization"
-
     def __init__(self, study, pack, agent, current, edit):
+        self.updater_task_family = pack.updater_task_family
         self.study, self.agent = study, agent
         self.current, self.edit = current, edit
         self.marker = f"APPLY[{edit}]"
@@ -113,7 +113,7 @@ def grasp(trial):
 def optimize(study, pack, method, agent, current, edit):
     trial = Trial(study, pack, agent, current, edit)
     try:
-        accepted = {"gepa": gepa, "grasp": grasp}[method](trial)
+        accepted = resolve("text", method)(trial)
     except Exception:
         if not trial.failure:
             raise

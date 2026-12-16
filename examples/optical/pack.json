@@ -1,0 +1,541 @@
+{
+  "schema_version": 2,
+  "domain": "UCI Optdigits",
+  "updater_task_family": "incremental-digit-classification",
+  "description": "Two-view 8x8 digit classification. Local PocketFlow adapters and a programmatic judge.",
+  "agents": [
+    {
+      "id": "solo",
+      "slot": "B1",
+      "framework": {
+        "name": "pocketflow@1.0.4",
+        "source": "https://github.com/The-Pocket/PocketFlow-Typescript",
+        "commit": "633112a84dfd7f78e21e9efed88c015c9574773a",
+        "bundle": "vendor/pocketflow/index.js",
+        "sha256": "2164162d2ba75cff77d6aec56c3640aa7f694a6177e0aed9dc71e07262f7ed01"
+      },
+      "source": "Local reference adapter for B1",
+      "harness": "solo.js",
+      "model": {
+        "name": "digit-linear",
+        "weights": "base.json",
+        "predictor": "model.js"
+      },
+      "stages": [
+        "observe",
+        "classify"
+      ],
+      "config": {
+        "policy": "read-then-submit"
+      }
+    },
+    {
+      "id": "team",
+      "slot": "B2",
+      "framework": {
+        "name": "pocketflow@1.0.4",
+        "source": "https://github.com/The-Pocket/PocketFlow-Typescript",
+        "commit": "633112a84dfd7f78e21e9efed88c015c9574773a",
+        "bundle": "vendor/pocketflow/index.js",
+        "sha256": "2164162d2ba75cff77d6aec56c3640aa7f694a6177e0aed9dc71e07262f7ed01"
+      },
+      "source": "Local reference adapter for B2",
+      "harness": "team.js",
+      "model": {
+        "name": "digit-linear",
+        "weights": "base.json",
+        "predictor": "model.js"
+      },
+      "stages": [
+        "reader",
+        "reviewer",
+        "submit"
+      ],
+      "config": {
+        "policy": "read-then-submit"
+      }
+    },
+    {
+      "id": "tuned",
+      "slot": "B3",
+      "framework": {
+        "name": "pocketflow@1.0.4",
+        "source": "https://github.com/The-Pocket/PocketFlow-Typescript",
+        "commit": "633112a84dfd7f78e21e9efed88c015c9574773a",
+        "bundle": "vendor/pocketflow/index.js",
+        "sha256": "2164162d2ba75cff77d6aec56c3640aa7f694a6177e0aed9dc71e07262f7ed01"
+      },
+      "source": "Local reference adapter for B3",
+      "harness": "solo.js",
+      "model": {
+        "name": "digit-tuned",
+        "weights": "tuned.json",
+        "predictor": "model.js",
+        "fine_tuned_from": "e4217123cd41c59e19fd0e69705c1bd53e8e3939c3b94672bd65fc19a93eea41"
+      },
+      "stages": [
+        "observe",
+        "classify"
+      ],
+      "config": {
+        "policy": "read-then-submit"
+      }
+    }
+  ],
+  "seeds": [
+    17,
+    31,
+    54
+  ],
+  "optimizers": [
+    "gepa",
+    "grasp"
+  ],
+  "interventions": [
+    {
+      "id": "retain",
+      "kind": "memory",
+      "content": "memory.json",
+      "addresses": "forgot_view",
+      "verify": {
+        "probe": "capacity",
+        "expect": "2"
+      }
+    }
+  ],
+  "episode": {
+    "tokens": 16,
+    "wall_s": 4,
+    "max_turns": 12
+  },
+  "budget": {
+    "episodes": 1500,
+    "optimizer_tokens": 800000,
+    "agent_tokens": 24000,
+    "wall_s": 8500
+  },
+  "benchmarks": [
+    {
+      "id": "digits",
+      "source": "https://doi.org/10.24432/C50P49",
+      "license": "CC BY 4.0",
+      "license_checked": true,
+      "reproducible": true,
+      "protocol": "Two disjoint views, one submission, exact digit; stage fractions and event labels.",
+      "environment": "environment.js",
+      "success_check": "score.js",
+      "tasks": [
+        {
+          "id": "uci-0024",
+          "split": "dev",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "617f20592c3b6b38c4f454cce77e68d6822f22001f85203c715e1c04dee7d9fd",
+          "target_env": {
+            "image": "dev.json",
+            "sha256": "ba9b0a71ccc590be8bdd76dac7e135588f657a5846259da0077b7d425ccef985"
+          }
+        },
+        {
+          "id": "uci-0025",
+          "split": "dev",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "5b0be5e9e22383aece7a45c8488b85d649ffd7943514b718580ce1215d5243d0",
+          "target_env": {
+            "image": "dev.json",
+            "sha256": "ba9b0a71ccc590be8bdd76dac7e135588f657a5846259da0077b7d425ccef985"
+          }
+        },
+        {
+          "id": "uci-0026",
+          "split": "dev",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "244da7e9486e41ac80996bd5cd78fef4b15ef5d100d6d8a360d78b7b14730df8",
+          "target_env": {
+            "image": "dev.json",
+            "sha256": "ba9b0a71ccc590be8bdd76dac7e135588f657a5846259da0077b7d425ccef985"
+          }
+        },
+        {
+          "id": "uci-0027",
+          "split": "dev",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "d4e38afe614989c354eeab1ce4f6ab3b3df053b3657408d9982a3eb509be1461",
+          "target_env": {
+            "image": "dev.json",
+            "sha256": "ba9b0a71ccc590be8bdd76dac7e135588f657a5846259da0077b7d425ccef985"
+          }
+        },
+        {
+          "id": "uci-0028",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "8db6e8c16d63673b68b4661f7c7e514e13e7595fecad3377346715d0e863e562",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0029",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "14375e5d49eb9391560e9ef5ab2756aba23d54a8a0e058541e60261383085b2c",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0030",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "9d6ef8ad5ba6d8316e24ca45daeafd5560fa3494470ee6e2939169d95da85885",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0031",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "00a55166e5a7e57f5f9229861ffb70b60af33e2c2becca58a443410d72991d38",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0032",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "438c0d3cbe48c3ef326a7173ea742ef8833425692d9a64b104b68556aa64944c",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0033",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "df49cd19fa88f25f8a9e3ed65490b80037227e9bcd91cf71ae3d5759e4cdb679",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0034",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "d98e728c1a2d431b46930a2f9a5c7bd1950a08b3d61f6bd8e16910d31395eb3f",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0035",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "296bc936e415f0b9d51f623cb88ff2400e5b863f52ed8195f00b06e49d1662cf",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0036",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "b211262e9bcc670b8af6a23be2ee0ea93febc69e8f6f837b345adabe1b82d092",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0037",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "1ea2434bcf8e626869e0da086e063fd08b03240fdd0c989329531e3e5d26c959",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0038",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "60582de38ab7e0c84d4359686211af26b8e92e054f2bab7527e6885bf53c6aef",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0039",
+          "split": "validation",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "4c922f6e660a1d808656a19d1b7148bc6ef4e27ba6f7e3733499a649874e3a4b",
+          "target_env": {
+            "image": "validation.json",
+            "sha256": "43b2c2068baa4dc4a2d8bc4a53352efbab57d33cc2a38fdd92e2adda72205531"
+          }
+        },
+        {
+          "id": "uci-0040",
+          "split": "pilot",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "f92ca6a107a37156e511d7f4715845b5342863597ae084072b66939cefa2b4a5",
+          "target_env": {
+            "image": "pilot.json",
+            "sha256": "d4ea29ec6c9acd1a942889b038d85ba573bc725f329c18c4a7c968621a9828ff"
+          }
+        },
+        {
+          "id": "uci-0041",
+          "split": "pilot",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "71a275dfde8eb1b1bba1369c7be6fb84483a8d0cd4355f8c9446a588a25e72ca",
+          "target_env": {
+            "image": "pilot.json",
+            "sha256": "d4ea29ec6c9acd1a942889b038d85ba573bc725f329c18c4a7c968621a9828ff"
+          }
+        },
+        {
+          "id": "uci-0042",
+          "split": "pilot",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "8ece6533850b9407f8b2ff11d4a1d2c4b2cd088d9680cbb50c1c17c6b930f5e2",
+          "target_env": {
+            "image": "pilot.json",
+            "sha256": "d4ea29ec6c9acd1a942889b038d85ba573bc725f329c18c4a7c968621a9828ff"
+          }
+        },
+        {
+          "id": "uci-0043",
+          "split": "pilot",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "e782f445a3c3718c415d0f143a91bafe3d825494541f9a36199a0a0198864ef7",
+          "target_env": {
+            "image": "pilot.json",
+            "sha256": "d4ea29ec6c9acd1a942889b038d85ba573bc725f329c18c4a7c968621a9828ff"
+          }
+        },
+        {
+          "id": "uci-0044",
+          "split": "pilot",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "1b8f7ed83ee732df0fca04734523f5ad83f68f83298a49d92332b1eea83b9aec",
+          "target_env": {
+            "image": "pilot.json",
+            "sha256": "d4ea29ec6c9acd1a942889b038d85ba573bc725f329c18c4a7c968621a9828ff"
+          }
+        },
+        {
+          "id": "uci-0045",
+          "split": "pilot",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "f710c8d743479f8f7de941b6f2df7b352f2107e5ab348615b63510b2a21fa604",
+          "target_env": {
+            "image": "pilot.json",
+            "sha256": "d4ea29ec6c9acd1a942889b038d85ba573bc725f329c18c4a7c968621a9828ff"
+          }
+        },
+        {
+          "id": "uci-0046",
+          "split": "pilot",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "b987a95ade4ee1b8ccd160dfa1d27496d8bef6c01b9ab1af0c1a51b76c244eca",
+          "target_env": {
+            "image": "pilot.json",
+            "sha256": "d4ea29ec6c9acd1a942889b038d85ba573bc725f329c18c4a7c968621a9828ff"
+          }
+        },
+        {
+          "id": "uci-0047",
+          "split": "pilot",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "fb50216596b3ba4c3daaffc4ea6a700546b4e224cf42ff27fce322cbbcea109b",
+          "target_env": {
+            "image": "pilot.json",
+            "sha256": "d4ea29ec6c9acd1a942889b038d85ba573bc725f329c18c4a7c968621a9828ff"
+          }
+        },
+        {
+          "id": "uci-0048",
+          "split": "test",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "6180ddd0b89344f65cbd60456a04db355494246f2b6e89979a2e9c5429063c18",
+          "target_env": {
+            "image": "test.json",
+            "sha256": "837686ba2dc02328c930c386c185effe488083de0856226e84991101939d0590"
+          }
+        },
+        {
+          "id": "uci-0049",
+          "split": "test",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "5285f8d1eef4b40cac8ad004090608a8872d077cbb84bd2b30daf911b2740735",
+          "target_env": {
+            "image": "test.json",
+            "sha256": "837686ba2dc02328c930c386c185effe488083de0856226e84991101939d0590"
+          }
+        },
+        {
+          "id": "uci-0050",
+          "split": "test",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "f4cb3f2e34289b4f0efad9fae9a5ff4bdfa3bc01eb3b941b750eba2ba7c4ae3f",
+          "target_env": {
+            "image": "test.json",
+            "sha256": "837686ba2dc02328c930c386c185effe488083de0856226e84991101939d0590"
+          }
+        },
+        {
+          "id": "uci-0051",
+          "split": "test",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "549b17f786ca2ec9ef0609c2a247d790f1239fc164d402d5c1aa0a2dbd426681",
+          "target_env": {
+            "image": "test.json",
+            "sha256": "837686ba2dc02328c930c386c185effe488083de0856226e84991101939d0590"
+          }
+        },
+        {
+          "id": "uci-0052",
+          "split": "test",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "0ebb8ace99e6b2120715590dc2d355b3f6bbd2714dfba57500cfe0d77b848d83",
+          "target_env": {
+            "image": "test.json",
+            "sha256": "837686ba2dc02328c930c386c185effe488083de0856226e84991101939d0590"
+          }
+        },
+        {
+          "id": "uci-0053",
+          "split": "test",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "d779aee1bb10ffc92c8b37fb921bd71fe0390b7660c430c0f2bd7fc4d95f61a7",
+          "target_env": {
+            "image": "test.json",
+            "sha256": "837686ba2dc02328c930c386c185effe488083de0856226e84991101939d0590"
+          }
+        },
+        {
+          "id": "uci-0054",
+          "split": "test",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "32665ab6d91b91b70084dbdebf6978172d98e1756a3b797edadf8fd048f8f993",
+          "target_env": {
+            "image": "test.json",
+            "sha256": "837686ba2dc02328c930c386c185effe488083de0856226e84991101939d0590"
+          }
+        },
+        {
+          "id": "uci-0055",
+          "split": "test",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "a65136d14eacf74c86033d493b74754bdf25b7cac3beeb606bf0a1e011ffb34f",
+          "target_env": {
+            "image": "test.json",
+            "sha256": "837686ba2dc02328c930c386c185effe488083de0856226e84991101939d0590"
+          }
+        },
+        {
+          "id": "uci-0056",
+          "split": "test",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "6a0f8ee958eb3a87fe1c857ef70daff84da812435fb1a6007238ba746e9c9b84",
+          "target_env": {
+            "image": "test.json",
+            "sha256": "837686ba2dc02328c930c386c185effe488083de0856226e84991101939d0590"
+          }
+        },
+        {
+          "id": "uci-0057",
+          "split": "test",
+          "goal": "Identify the handwritten digit in two views",
+          "input_digest": "e25ad1da3aef0c95d836fea5c8a36380852606ae4b24a4524a8b37ff82d9746b",
+          "target_env": {
+            "image": "test.json",
+            "sha256": "837686ba2dc02328c930c386c185effe488083de0856226e84991101939d0590"
+          }
+        }
+      ],
+      "neutral": {
+        "input": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "reference": 0,
+        "single": true
+      }
+    }
+  ]
+}

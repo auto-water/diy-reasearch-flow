@@ -4,3 +4,4 @@ gepa==0.1.4
 grasp-skills==0.1.0
 PyYAML==6.0.3
 pydantic>=2.11.7,<3
+quickjs-ng==0.18.0.2
