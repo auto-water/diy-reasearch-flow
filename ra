@@ -1,0 +1,43 @@
+#!/bin/sh
+# Always resolve files relative to the checkout, including when invoked by another agent.
+set -eu
+cd -P "$(dirname "$0")"
+python=.venv/bin/python
+
+if [ "${1:-}" = setup ]; then
+    if [ "$#" -ne 1 ]; then
+        echo "Usage: ./ra setup   (optional: set RA_PYTHON to a Python 3.11–3.13 executable)" >&2
+        exit 2
+    fi
+    if [ ! -x "$python" ]; then
+        if [ -e .venv ]; then
+            echo "Existing .venv has no bin/python. Repair it before setup." >&2
+            exit 2
+        fi
+        for candidate in "${RA_PYTHON:-}" python3.12 python3.13 python3.11 python3; do
+            if [ -n "$candidate" ] && "$candidate" -c 'import sys; sys.exit(not (3, 11) <= sys.version_info[:2] <= (3, 13))' 2>/dev/null; then
+                "$candidate" -m venv .venv >&2
+                break
+            fi
+            if [ -n "${RA_PYTHON:-}" ]; then
+                break
+            fi
+        done
+        if [ ! -x "$python" ]; then
+            echo "Python 3.11–3.13 required. Try RA_PYTHON=/path/to/python3.12 ./ra setup" >&2
+            exit 2
+        fi
+    fi
+    if ! "$python" -c 'import sys; sys.exit(not (3, 11) <= sys.version_info[:2] <= (3, 13))'; then
+        echo "The existing .venv must use Python 3.11–3.13." >&2
+        exit 2
+    fi
+    "$python" -m pip install --disable-pip-version-check -r requirements.txt >&2
+    "$python" -m pip check >&2
+    set -- check
+fi
+if [ ! -x "$python" ]; then
+    echo "Run ./ra setup in this checkout first. See AGENTS.md for inputs and API settings." >&2
+    exit 2
+fi
+exec "$python" -B -m flow.agent "$@"

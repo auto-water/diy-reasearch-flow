@@ -23,7 +23,7 @@ def positive(item):
     return int(item)
 
 
-def arguments():
+def arguments(argv=None):
     cli = argparse.ArgumentParser(description="Run one reproducible harness study.")
     cmds = cli.add_subparsers(dest="cmd", required=True)
     cmds.add_parser("doctor", help="One real Claude SDK request via CodeRelay")
@@ -54,7 +54,7 @@ def arguments():
             p.add_argument("--note", required=True)
         if action == "predict":
             p.add_argument("text")
-    args = cli.parse_args()
+    args = cli.parse_args(argv)
     args.budget = {k: getattr(args, "max_" + k) for k in ("agent_tokens", "optimizer_tokens", "wall_s", "episodes")
                    if getattr(args, "max_" + k, None) is not None}
     return args
@@ -105,8 +105,8 @@ def show(study):
         print(study.path / "report.md")
 
 
-def main():
-    args = arguments()
+def main(argv=None):
+    args = arguments(argv)
     if args.cmd == "doctor":
         print(json.dumps(claude.doctor(), indent=2))
         return

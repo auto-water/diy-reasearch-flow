@@ -2,7 +2,25 @@
 
 个人用单轮研究工具。一次研究对应一个目录。程序负责执行、打分、冻结、恢复和复核，各次研究互相独立。可使用本地流程，也可显式启用 Claude Agent SDK 和 CodeRelay 的 `claude-opus-5-5`。
 
-## 安装和运行
+**交给其他 Agent 时，先让它读 [AGENTS.md](AGENTS.md)，再用根目录的 [ra](ra) 运行。** [交接指南](docs/agent.md) 包含可复制的委托、所需字段、API 配置和输出约定。
+
+首次使用在仓库根目录运行下列命令。已有可用的 `.venv` 时可跳过安装。安装通过 pip 获取依赖，后两步在本机完成，均无需模型密钥。
+
+```bash
+./ra setup
+./ra demo
+./ra run examples/agent/local.json
+```
+
+| 手里的材料 | 入口 | 产物 |
+|---|---|---|
+| 只有领域 | `./ra survey "handwritten digit recognition"`，替换为英文检索词 | arXiv 元数据和初筛报告。外层 Agent 核实候选并准备任务包 |
+| 已有 v2 任务包 | 复制 [任务单](examples/agent/review.json)，改 `pack`，依次执行 `./ra check 请求.json` 和 `./ra run 请求.json` | 研究目录、审批点或经过复核的报告 |
+| 已有研究目录 | `./ra status runs/研究名` 和 `./ra verify runs/研究名` | 当前进度、复核结果和下一步 |
+
+本地完整研究用 `local`，仅校准用 `offline`。文献元数据用 `metadata`，需要联网。仅显式启用 `claude` 需要 `CODERELAY_2_API_KEY`，可用 `./ra check examples/agent/claude.json` 检查配置，不发送模型请求。新入口的运行结果是 JSON，包含 `status` 和 `next`。
+
+## 直接使用 Python 命令
 
 使用 macOS 或 Linux，Python 3.11 至 3.13。当前在 macOS arm64 和 Python 3.12 验证。以下命令都在仓库根目录执行。已创建环境时可直接使用 `.venv/bin/python`。
 
@@ -39,7 +57,7 @@ python3.12 -m venv .venv
 
 ## 接通 Opus
 
-SDK 只使用 Claude 套餐。通过环境变量 `CODERELAY_2_API_KEY` 传入密钥，或由 `FLOW_PROVIDERS` 指向含同名字段的本机配置。默认沿用 `~/.config/issta-agent-reliability/providers.env`。不读取其他套餐。固定服务地址为 `https://coderelay.cn`。不要把任何凭据、个人配置或含内部数据的研究目录提交到仓库。
+SDK 使用 Claude 套餐。通过环境变量 `CODERELAY_2_API_KEY` 传入密钥，或由 `FLOW_PROVIDERS` 指向仓库外的配置文件。默认沿用 `~/.config/issta-agent-reliability/providers.env`。固定服务地址为 `https://coderelay.cn`。详见[配置样例](.env.example)和[交接指南](docs/agent.md)。下面是付费的底层 CLI 示例。
 
 ```bash
 .venv/bin/python -m flow doctor

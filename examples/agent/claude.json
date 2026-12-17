@@ -1,0 +1,7 @@
+{
+  "task": "study",
+  "pack": "examples/optical/pack.json",
+  "mode": "semi",
+  "engine": "claude",
+  "rounds": 1
+}
