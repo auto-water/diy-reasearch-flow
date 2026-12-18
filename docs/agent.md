@@ -1,102 +1,75 @@
-# 把一次研究交给另一个 Agent
+# 把研究交给任意 Agent
 
-给接手者仓库目录或项目压缩包，再给下列三种材料之一。接手者需要能运行本地命令。所有相对路径从仓库根目录解析，任务包内的文件引用从 `pack.json` 所在目录解析。
+给接手者仓库、研究领域和可用资源的说明。领域是唯一必填项。目标指标、预算上限、机器权限、已有项目和不希望使用的方法都可选。委托文本见 [README](../README.md#直接委托)，行为约定见 [AGENTS.md](../AGENTS.md)。Claude Code 通过 [CLAUDE.md](../CLAUDE.md) 读取同一套约定。
 
-| 你提供什么 | Agent 从哪里开始 | 能得到什么 |
-|---|---|---|
-| 一个研究领域，可附目标、比较条件与资料 | `./ra survey "handwritten digit recognition"`。换成对应英文短语 | arXiv 标题、摘要和来源。接手者核实代码、许可、判定标准与复现条件，再准备实验 |
-| 已能运行的 v2 任务包，连同引用的资源 | [自动任务单](../examples/agent/local.json)或[半自动任务单](../examples/agent/review.json)，将 pack 改为目标文件 | 实测记录、研究问题、独立 pilot、冻结对照和报告 |
-| 已有研究目录 | `./ra status runs/研究名`，再用 `./ra verify runs/研究名` | 研究进度、预算、证据文件和下一步。跨机器复核需完整研究目录，继续执行还需相同运行时和原资源路径 |
+## 1. 调研领先的开源项目
 
-**可复制给 Agent 的委托**
-
-> 进入 DIY Research Flow 仓库，阅读 AGENTS.md 和 docs/agent.md。领域为【领域】，目标为【希望比较的行为或指标】，现有材料为【资料路径、任务包路径或研究目录】。优先接手已有研究。只有领域时先列出可复现的基线、基准、优化器和排除理由，能准备好任务包再运行。使用本地引擎，按任务包预算运行，模式为【semi 或 auto】。需要人工决定时返回当前关口、候选和依据。交付研究目录、复核状态、核心差异、反例、缺测和局限。示例仅用于验证接入。
-
-**首次使用**
-
-在 macOS 或 Linux 上使用 Python 3.11 至 3.13，推荐 3.12。首次安装会创建仓库内的 `.venv`，通过 pip 安装依赖并校验示例配置。若 Python 不在 PATH，可运行 `RA_PYTHON=/path/to/python3.12 ./ra setup`。若压缩包解压后丢失执行权限，用 `sh ra` 代替 `./ra`。已有环境时直接从 `./ra check` 开始。
+从仓库根目录执行。空白机器使用 Python 3.9+ 标准库。路径相对仓库根目录，后续将 `runs/selection` 换成实际工作区。新领域用新目录。已有目录先查看 `./ra status 工作区`，避免覆盖。
 
 ```bash
-./ra setup
-./ra check
-./ra demo
-./ra check examples/agent/local.json
-./ra run examples/agent/local.json
+./ra init "研究领域" --name selection
 ```
 
-`check` 在本地核查任务单、v2 结构、运行资源、镜像路径和所需配置。它不启动研究、不打开分区镜像内容，也不探测外部 API。镜像内容和摘要在对应分区实际启用时检查。无参数的 `./ra` 等价于 `./ra check`。`demo` 只做中性校准，预期得到 `calibrated` 和 `verified: true`。最后一条命令实际运行 [Optdigits 示例](../examples/optical/README.md)，预期 1,032 次本地执行，最终返回 `complete` 和已复核的文件路径。
+`./ra` 和 `./ra check` 返回当前入口指引。`init` 创建空清单并返回字段名。由接手的 Agent 实际检索，可自行选择检索工具、语言、来源和轮数。即便已有用户指定的候选或任务包，也要查证在该领域的位置、同类项目与可运行条件。无需凑满固定数量。
 
-**需要配置哪些 API**
+- **baseline**。从最新官方榜单、论文实验、近期独立采用情况反查开源实现。核实官方归属、提交或版本、推理入口、依赖和权重。写明领先依据的时间、赛道、底模、预算、是否使用额外数据。若条件不同，分组或剔除，避免直接排名。
+- **benchmark**。从多个有代表性的工作交叉核实使用情况。确认官方仓库、数据发布、可用划分、许可、评分器、复现说明和访问要求。区分公开题目、隐藏评分和受限资源。无法获得的材料如实列入缺口。
+- **比较计划**。说明哪些组合可比较，怎样控制底模、推理和优化预算，选用什么官方指标和数据划分。列出硬件、软件、预计费用、外部依赖和仍待验证的前提。标注上游报告和本机环境信息，首次调研不宣称已复现。
 
-| 用途 | 服务及数据 | 凭据 |
-|---|---|---|
-| 预检、本地自检、本地完整研究、查看、复核 | 本机执行，安装依赖需访问 pip 源或本地 wheel 目录 | 无 |
-| `survey` 默认的 `metadata` | arXiv API，发送检索词，读取公开论文摘要 | 无，需要网络 |
-| `survey` 指定 `claude` | arXiv 检索后由 CodeRelay 上的 Claude 筛选非空摘要列表 | `CODERELAY_2_API_KEY` |
-| `study` 指定 `claude` | CodeRelay 接收候选信息和受限的 dev 失败轨迹，模型选择已登记干预 | 同一个 Key |
-| 可选 `model.provider=claude_digit` | 用上述模型识别手写数字，发送对应轮次的像素，包括正式评测轮次。须选 claude 引擎 | 同一个 Key，按实际分类调用另计 |
+可选命令 `./ra survey "英文短语" --workspace runs/selection --limit 12` 在 `sources/` 中保存独立的 arXiv 检索记录。每次 1–30 条。不带工作区时自动创建一个。结果只作线索，继续核查官方材料。无结果、接口不可用时换检索词或直接查其他来源。无可靠来源时交付缺口，不能填造清单。
 
-模型固定为 `claude-opus-5-5`，SDK 地址固定为 `https://coderelay.cn`。本地、GEPA 和 GRASP 示例无需单独配置模型服务。无需 OpenAI、DeepSeek 或 GitHub API Key。只在研究者已选择付费运行且允许相应数据发送时使用 Claude。
+## 2. 让用户看到并决定
 
-本机优先从环境变量 `CODERELAY_2_API_KEY` 读取，否则读取 `FLOW_PROVIDERS` 指定的文件，未指定时沿用 `~/.config/issta-agent-reliability/providers.env`。可按 [配置模板](../.env.example) 在仓库外创建私有文件，只需填 `CODERELAY_2_API_KEY`。可选的 `CODERELAY_2_BASE_URL` 仅用于校验。项目不自动加载仓库内的 `.env`。密钥由运行环境提供，避免粘贴到委托、任务包、命令行参数和对话中。
+编辑 `selection.json`。顶层保留 `domain`，填写 `comparison`，在 `exclusions` 说明其他候选和排除原因。详细笔记可另存 Markdown。两个列表 `baselines`、`benchmarks` 各至少一个真实开源项目。每项包含以下字符串。
 
-```bash
-export FLOW_PROVIDERS="$HOME/.config/diy-research-flow/providers.env"
-./ra check examples/agent/claude.json
-```
-
-预检只显示配置是否存在，`connection_tested: false` 表明未验证套餐和额度。`missing_api` 时先处理环境变量或文件配置。`.venv/bin/python -m flow doctor` 会真实计费。底层 `python -m flow survey` 和旧版文本研究的默认引擎是 Claude。新入口的默认值见下表。
-
-**任务单和任务包**
-
-最小任务单是 `{"task":"study","pack":"examples/optical/pack.json"}`，默认半自动。只有检索词时可以用 `{"task":"survey","topic":"handwritten digit recognition"}`。将其保存为 JSON，再依次调用 `./ra check 文件名` 和 `./ra run 文件名`。可以用 `./ra schema` 与 `./ra pack-schema` 获取对应的 JSON Schema。
-
-| 任务单字段 | 适用场景 | 填法 |
-|---|---|---|
-| task | 必填 | `survey` 或 `study` |
-| name | 可选 | 新目录名，默认自动生成。以英文字母或数字开头，最多 64 位，可含点、下划线和连字符。已存在的名称会被拒绝 |
-| topic、limit | survey | 英文短语必填，数量 1 至 30，默认 12。[示例](../examples/agent/survey.json) |
-| pack | study | 必填，指向 v2 JSON 文件。操作旧版文本任务见 [README](../README.md) |
-| engine | 可选 | 调研默认 `metadata`，研究默认 `local`。研究可用 `offline` 仅校准，两种任务均可显式选 `claude` |
-| mode | study | `semi` 默认，在三个关口停下。经委托可选 `auto` 连续运行 |
-| rounds、max_calls | study | 每条优化路径默认最多两轮。max_calls 限制 episode 和 SDK 提案尝试的合计，默认任务包的 episodes 加 8 |
-
-任务单决定这次怎么运行。研究内容在 [v2 任务包](../examples/optical/pack.json) 中定义，包括领域和任务族、可复现起点、基准和程序判据、干预及正负探针、优化器、种子和预算。每个基准默认至少需要 dev 4 题、validation 3 题、pilot 3 题、test 10 题，每题至少 3 个配对种子。四项额度为 agent_tokens、optimizer_tokens、wall_s 和 episodes，按启动前预留计数。具体适配接口与限制见[多轮评测指南](episodes.md)。
-
-**从调研到实验**
-
-1. 调研目录返回 `literature.json` 和 `survey.md`。Claude 完成筛选时另有 `candidates.json`。外层 Agent 记录每个候选的来源、版本、许可、可用性和纳入理由。找到多个有代表性的起点后，给它们统一任务目标、评测协议和预算。当前命令只做初筛，无法自动安装或复现论文项目。
-2. 用已核实的资料准备任务包和资源。当前 v2 支持本地封闭的 JavaScript 适配器、模型与程序判据。缺资源时交付候选表和明确缺口。已有任务包时直接运行。自检后按起点和优化器分别用开发集失败提案，验证集只选版。只从登记过的干预中选择。
-3. 结合失败轨迹、跨起点共性和退步案例解释结果。当前程序固定检验单个改动能否在各起点上均带来正收益。先冻结问题和判据，再用独立 pilot 挑战它。冻结系统后在留出集比较原版、候选、移除改动的版本和重复运行。保留负结果，避免按留出成绩回选。
-4. 报告中引用实际文件。说明题数与重复次数、配对差异和区间、修复与退步、未测到和竞争解释。若全体满分或预测没有变化，人工标记证据局限。当前 `complete` 只说明流程完成且没有缺测。
-
-**接手运行中的研究**
-
-成功调用的 stdout 是一个 JSON 对象，进度写 stderr。读取 `study` 或 `folder` 作为本次输出目录，读取 `artifacts` 获取已有证据路径。保留该目录和原始资源。调研与正式实验各用一个新目录。以下示例将 `runs/example-id` 换成上次返回的研究目录。
-
-```bash
-./ra status runs/example-id
-./ra verify runs/example-id
-```
-
-| 返回值 | 下一步 |
+| 字段 | 要写的依据 |
 |---|---|
-| `ready` | 预检通过后按同一任务单运行。若已有 study 字段，先复核已建目录 |
-| `surveyed` | 检查 papers 数和来源。为零时调整英文检索词，否则核实并准备研究任务包 |
-| `waiting` | 向研究者展示 gate 和同名 JSON。scope 确认范围，question 确认研究问题，design 确认最终设计。由研究者运行 `.venv/bin/python -m flow approve runs/example-id scope`，最后一个参数以实际 gate 为准。批准会继续运行 |
-| `running`、`paused` | 先看进程和错误。已有写入者时等待。复核后用 `./ra resume runs/example-id` 恢复。若预算用尽，仅在获准的范围内按[额度说明](episodes.md)增加对应上限。恢复会沿用原引擎 |
-| `calibrated`、`invalid` | 阅读 calibration.json。通过自检后用新目录做完整研究，失败先查仪器 |
-| `complete`、`insufficient`、`stopped` | 已关闭。读取已有报告、缺测原因或停止记录。避免修改目录重选结果 |
+| `id`、`name` | 组内唯一短 ID 和官方名称。ID 以字母或数字开头，最多 64 个字符，可含点、下划线和连字符 |
+| `source`、`revision` | 官方仓库或数据发布页的公开 URL，以及可定位的提交、版本或数据快照 |
+| `license` | 经核实的代码、数据和权重许可及相关约束 |
+| `evidence`、`why` | 榜单、论文或采用证据 URL，以及领先依据、可比性和选择理由。多条来源可在理由中补充 |
+| `entry` | 官方文档中的实际运行入口。基准写明取数和评分方式 |
+| `environment` | 依赖与硬件、权限、预算及当前可用和缺失的条件 |
 
-`status` 只查状态，`verified: false` 表示本次查询未做完整重放。研究运行和恢复返回时会调用 verify。它也能验证暂停中的记录。退出码 0 可能表示等待人工确认，务必检查 status。任务单非法、缺密钥、自检失败、预算中断等情形返回非零。配置问题查 `issues` 或 `error`，有 `study` 时保留路径。
-
-**建议的交付格式**
-
-```text
-领域与研究目标
-比较范围、排除原因与预算
-状态、复核结果、研究目录和待确认关口
-研究问题、竞争解释与 pilot 判定
-冻结系统、配对提升区间、修复、退步、未测到、消融和重跑
-证据文件路径、局限和仍缺的证据
+```bash
+./ra review runs/selection
 ```
+
+展示返回的 `prompt` 或完整的 `review.md`，给出你的推荐和备选。在 `waiting / selection` **停止并等待用户**。不能自行照抄确认语，不能把“开始调研”、沉默、自动模式或旧确认当成本版批准。不要提前拉取实验代码和数据、安装环境、实现适配器、跑分和调参。用户修改选型就修订清单、重新送审。相同内容重复 review 保留当前版本，变更后需新确认。
+
+用户可亲自在终端执行 `./ra confirm runs/selection`，或在对话里明确回复 `review.md` 展示的当版确认语。只有确实收到该原话才可用 `./ra confirm runs/selection --reply "用户实际回复的原文"` 转录。记录动作本身不启动实验。这个版本号用于防止误用旧决定。它无法鉴别回复者身份，尤其不能以工具能写文件为由代替用户作决定。
+
+## 3. 在确认范围内自主开展研究
+
+看到 `confirmed` 后，根据[复现交接清单](reproduction.md)在真实环境复现，再选优化器和实验路径。默认由外层 Agent 使用各项目的原生工具。不要求统一 SDK、语言、任务包、优化器列表或固定研究问题。允许为接入写薄适配器、日志解析器和新方法。**严禁自造或生成样例、答案和原版 baseline**，不得用代理规则模拟官方项目。更换原版、版本、数据集或比较条件时重新提请确认。在原计划内处理依赖、重试、分析和设计变体无需反复请示。
+
+工作区的 `./ra status` 查看当前版本，`./ra verify` 和 `./ra resume` 还会核对已登记的文件。`research_required` 表示缺调研或清单已变，`waiting` 表示等用户选型，`confirmed` 表示可以在授权范围内推进。上述命令不会启动原生项目。输出为一个 JSON 对象，进度写入 stderr。退出码 0 也可能在等用户，必须检查 `status` 和 `next`。
+
+## 4. 需要哪些 API
+
+| 场景 | 配置 |
+|---|---|
+| 工作区管理、选型、证据索引 | 无需网络、付费 API 或 SDK。外层 Agent 查证资料需要可访问的来源 |
+| 可选的 `./ra survey` | 通过 arXiv API 发送检索词，读取公开摘要，无需密钥 |
+| 上游原生环境 | 以项目真实要求为准。确认前列出需要的服务、变量名、费用和待授权事项，确认后按授权配置 |
+| 可选本地评测器 | `local`、`offline` 无需付费 API，安装依赖需要 pip 源或本地 wheel |
+| 显式选择 `claude` 的任务单 | CodeRelay 的 `claude-opus-5-5`。调研只筛选已取得的摘要，评测提案使用开发失败证据。仅在用户已授权费用和数据外发时使用 |
+
+CodeRelay 从环境变量 `CODERELAY_2_API_KEY` 或 `FLOW_PROVIDERS` 指向的仓库外私有文件读取，默认文件为 `~/.config/issta-agent-reliability/providers.env`。见[配置模板](../.env.example)。地址固定为 `https://coderelay.cn`。不需要向工作区提供其他服务的 Key。密钥不能写入对话、命令行参数、清单、任务包或日志。`check` 只检验配置存在性，`connection_tested: false` 表示没有发送请求。`python -m flow doctor` 发送真实付费请求。
+
+## 可选的兼容评测器
+
+只有在已确认项目确实符合协议时使用。运行 `./ra setup` 创建 Python 3.11–3.13 的独立环境，也可设置 `RA_PYTHON`。从 [semi](../examples/agent/review.json)、[auto](../examples/agent/local.json) 或 [Claude](../examples/agent/claude.json) 任务单复制并修改真实路径。这些文件只描述运行方式。运行前检查选型和上游证据。任务包内引用相对包文件目录。用 `./ra schema` 和 `./ra pack-schema` 查看格式。
+
+```bash
+./ra check 请求.json
+./ra run 请求.json
+./ra status 研究目录
+./ra verify 研究目录
+```
+
+`task=study` 需要 `workspace` 和 `pack`，默认 `engine=local`、`mode=semi`、`rounds=2`。可指定未占用的 `name` 和 `max_calls`。预检会核对清单、资源和镜像路径，不打开留出镜像。只有 `ready` 才能运行。`task=survey` 接受 `topic`、`limit` 和可选引擎，默认 `metadata`。仅调研可在确认前进行。
+
+- `semi` 在 scope、question、design 另设人工决定。展示 gate 和同名文件，研究者可执行 `.venv/bin/python -m flow approve 研究目录 关口` 继续。`auto` 仅自动处理这些后续关口。
+- 恢复前检查 `status`、`verify`、进程和预算。对已确认的暂停研究使用 `./ra resume 研究目录`。旧版无选型记录的研究可查看和复核。保留完整的原目录与当时的资源和工作区。
+- `calibrated` 表示完成校准，`invalid` 查校准失败，`insufficient` 查缺测，`complete` 表示该评测流程结束。不能直接据此推断复现成功或假设成立。参见 [v2 多轮评测](episodes.md) 和 [v1 文本评测](text.md)。

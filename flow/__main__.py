@@ -1,4 +1,4 @@
-"""python -m flow run my-study --mode semi --engine claude"""
+"""Optional local evaluation for a confirmed upstream selection."""
 import argparse
 import hashlib
 import json
@@ -8,13 +8,11 @@ import sys
 from importlib.metadata import version
 from pathlib import Path
 
-from . import claude
+from . import claude, workspace
 from .evaluate import Unavailable, predict
 from .journal import Stop, Study, locked, read
 from .pipeline import approve, run
-from .spec import Pack, TRANSFORMS
-
-DEMO = Path(__file__).resolve().parent.parent / "examples" / "labels.json"
+from .spec import Pack
 
 
 def positive(item):
@@ -31,12 +29,13 @@ def arguments(argv=None):
     discovery.add_argument("folder", type=Path)
     discovery.add_argument("topic", help="English search phrase")
     discovery.add_argument("--limit", type=positive, default=12)
-    discovery.add_argument("--engine", choices=["claude", "metadata"], default="claude")
+    discovery.add_argument("--engine", choices=["claude", "metadata"], default="metadata")
     for action in ("run", "status", "resume", "approve", "stop", "verify", "predict"):
         p = cmds.add_parser(action)
         p.add_argument("study", type=Path, help="Path to the study directory")
         if action == "run":
-            p.add_argument("--pack", type=Path, default=DEMO)
+            p.add_argument("--pack", type=Path, required=True)
+            p.add_argument("--workspace", type=Path, required=True, help="User-confirmed upstream selection")
             p.add_argument("--runner", type=Path, help="Trusted local executable receiving JSON via stdin")
             p.add_argument("--mode", choices=["semi", "auto"], default="semi")
             p.add_argument("--engine", choices=["claude", "offline", "local"])
@@ -61,29 +60,33 @@ def arguments(argv=None):
 
 
 def create(args):
+    receipt = workspace.approved(args.workspace.resolve(strict=True))
     raw = read(args.pack)
+    workspace.check_pack(receipt, raw)
     if raw.get("schema_version") == 2:
         from .episodes.protocol import create as create_episodes
-        return create_episodes(args, raw)
+        study = create_episodes(args, raw)
+        study.put("upstream.json", receipt)
+        return study
     if args.engine == "local" or args.budget:
         raise Stop("Local episodes and four-book budgets require a v2 pack")
+    if not args.runner:
+        raise Stop("Text studies require the reviewed upstream executable via --runner")
     pack = Pack.model_validate(raw)
-    args.engine = args.engine or "claude"
+    args.engine = args.engine or "offline"
     args.max_calls = args.max_calls or 8
     args.max_evals = args.max_evals or 2000
     options = {k: getattr(args, k) for k in ("mode", "rounds", "engine", "max_calls", "max_evals")}
-    options.update(runner=None, model=claude.MODEL if args.engine == "claude" else None,
+    options.update(model=claude.MODEL if args.engine == "claude" else None,
                    python=platform.python_version(), packages={k: version(k) for k in
                    ["grasp-skills", "gepa", "scaleapi-vero", "claude-agent-sdk"]})
-    if args.runner:
-        path = args.runner.resolve(strict=True)
-        if not path.is_file() or not os.access(path, os.X_OK):
-            raise Stop("Runner must be an executable file")
-        options.update(runner=str(path), runner_hash=hashlib.sha256(path.read_bytes()).hexdigest())
-    elif set(pack.edits) - TRANSFORMS.keys():
-        raise Stop("Custom edits require a trusted --runner")
+    path = args.runner.resolve(strict=True)
+    if not path.is_file() or not os.access(path, os.X_OK):
+        raise Stop("Runner must be an executable file")
+    options.update(runner=str(path), runner_hash=hashlib.sha256(path.read_bytes()).hexdigest())
     study = Study(args.study, options)
     study.put("pack.json", pack.model_dump())
+    study.put("upstream.json", receipt)
     return study
 
 
@@ -124,7 +127,10 @@ def main(argv=None):
     with locked(args.study):
         study = Study(args.study)
         episodic = study.options.get("schema_version") == 2
+        if args.cmd in {"run", "approve", "resume", "predict"}:
+            workspace.check_study(study, continuing=True)
         if args.cmd == "verify":
+            workspace.check_study(study)
             if episodic:
                 from .episodes.report import verify
             else:

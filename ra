@@ -37,7 +37,6 @@ if [ "${1:-}" = setup ]; then
     set -- check
 fi
 if [ ! -x "$python" ]; then
-    echo "Run ./ra setup in this checkout first. See AGENTS.md for inputs and API settings." >&2
-    exit 2
+    python=${RA_PYTHON:-python3}
 fi
 exec "$python" -B -m flow.agent "$@"

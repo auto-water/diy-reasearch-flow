@@ -1,13 +1,17 @@
-# DIY Research Flow · Agent entry
+# DIY Research Flow · 给接手研究的 Agent
 
-Start in the repository root. Read [the handoff guide](docs/agent.md) for the input fields, API settings and expected outputs. Use `./ra` for v2 studies. [README.md](README.md) covers the original CLI and v1 text studies.
+先读 [交接指南](docs/agent.md)。唯一必需的输入是研究领域。你负责查证资料、判断研究价值、复现和设计实验，`./ra` 负责整理选型、记录用户决定和索引证据。**禁止自造、改写或生成评测样例、答案、基准和原版 baseline。** 禁止把自写的简化实现、仓库测试夹具、模拟回包、论文分数或别人的日志当作本次复现。
 
-1. On a fresh checkout run `./ra setup` with Python 3.11–3.13 on macOS or Linux. With an existing environment, use `./ra check`. Run `./ra demo` for a local self-check. Expect `calibrated` and `verified: true`.
-2. With only a domain, turn it into an English search phrase and use `./ra survey "handwritten digit recognition"` with the actual phrase. Review sources, record inclusions and exclusions, check licenses and reproducibility, then prepare a v2 pack. If no runnable pack can be built from the available material, return the candidate list and specific gaps. Never substitute demo scores for results in the requested domain.
-3. With a v2 pack, write a request such as `{"task":"study","pack":"examples/optical/pack.json","engine":"local","mode":"semi"}`. Use `./ra check REQUEST.json` then `./ra run REQUEST.json`. All relative paths start at the checkout root. Each run gets a new directory under `runs/`. The ready-to-run [local example](examples/agent/local.json) selects automatic mode.
-4. For an existing study, read `./ra status STUDY` and `./ra verify STUDY` before `./ra resume STUDY`. Do not restart a completed study. At `waiting`, show the researcher the pending gate and proposal. Never approve a manual gate on their behalf. Inspect a pause before retrying. Use the existing approved budget.
-5. Parse stdout as one JSON object. Progress goes to stderr. Return the status, study directory, pending gate or pilot verdict, paired effects, missing measurements, limitations and evidence paths. `verified` describes record consistency. Only `complete` indicates a full measured study. Retain negative results.
+## 首次交付停在用户选型
 
-No keys are required for local studies or arXiv metadata. Only explicitly selected Claude runs may incur model charges. Keep the CodeRelay key outside the repository and out of requests, prompts and logs. The underlying `flow doctor` sends a real request.
+1. 在根目录执行 `./ra init "研究领域" --name selection`，已有工作区就执行 `./ra status 工作区`。调研无需安装、API Key 或任务包。已有候选、代码、数据、任务包也要查证。没有当版确认一律先调研。
+2. 自主查找该领域领先的开源 baseline 和公认的开源 benchmark。可自由使用搜索、官方榜单、仓库、论文、数据卡和用户材料。核对版本、许可、官方运行和评分入口、模型与预算的可比性、依赖、可用机器和缺口。区分上游声称与本机实测。候选数量不限，解释推荐与排除。无法查证就说明缺口，继续寻找其他真实候选。
+3. 填写工作区的 `selection.json`，运行 `./ra review 工作区`。在对话里展示候选、来源、比较计划、成本、缺口和本版确认语。**停在这里等用户明确选择**。等待期间只做调研和修订，不下载实验资源、搭建环境、写实验实现、跑分或优化。无论 `auto`、旧任务单还是恢复运行都不能跳过。
+4. 仅在用户亲自确认或确实回复本版确认语后记录决定。严禁自己生成、推断、转用旧回复或直接编辑确认记录。用户要求调整时修改清单并重新送审。确认只覆盖该版选型，付费、数据外发和机器权限遵循用户授权。
 
-Keep one immutable pack per study. Propose on dev, select on validation, challenge a frozen question on pilot and evaluate the frozen plan on test. Keep held-out material out of proposals. No cross-study policy updates. For development use the project virtual environment and run `.venv/bin/python -m unittest -v`.
+## 确认后由你自主推进
+
+- 用已确认的官方仓库、真实数据、原生运行环境和评分器。先按[复现交接清单](docs/reproduction.md)跑通原版和官方任务，留下能在另一台机器重建的环境、命令和原始输出。缺资源就记录具体阻塞，继续其他已确认组合，禁止用玩具替代。更换项目、版本、数据或比较口径须重审。
+- 自选工具、语言、隔离方式、适配脚本、优化器和分析方法。无需转成 v2、QuickJS 或指定 SDK。允许提出新 harness 并单独标记为变体，保留原版。对比多个方法，提升时检验共性，失败时从轨迹定位原因。可据实调整研究问题，保留反例、退步和缺测。
+- 按官方协议独立划分开发、验证、pilot 和留出用途。开发提案、验证选版，固定假设后独立检验，冻结最终方案后才看留出。禁止把留出数据交给提案模型或按留出分数选版。
+- 交付来源、版本、执行环境、原始日志、指标、成本、局限和下一步。复核时说明哪些证据经过实际重跑。可用 `./ra record` 登记复现资料，`./ra handoff 工作区` 预览可移交的文件。密钥留在仓库外，未经授权不调用付费服务。只在维护本仓库时使用 `.venv/bin/python -m unittest -v` 做工程回归。

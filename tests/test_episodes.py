@@ -20,7 +20,7 @@ from flow.journal import Stop, Study, read
 from flow.pipeline import approve
 
 ROOT = Path(__file__).resolve().parent.parent
-PACK = ROOT / "examples/optical/pack.json"
+PACK = ROOT / "tests/fixtures/optical/pack.json"
 
 
 def local_job(job, path):

@@ -1,11 +1,8 @@
-# 双视图手写数字示例
+# 双视图手写数字工程回归夹具
+
+只供自动化测试与历史记录复核。该协议与适配器由本项目定义，严禁作为研究基准、上游基线或实测论文证据。实际研究从根目录的 [AGENTS.md](../../../AGENTS.md) 开始。
 
 这个任务包验证多轮交互、协作、微调权重接入和独立判定。开发、验证、独立 pilot 和最终留出各用 4、12、8、10 道题。每题用种子 17、31、54 各跑一次，每个版本的留出结果共 30 次。样本量用于流程验收，区间只反映这批题的抽样不确定性。
-
-```bash
-.venv/bin/python -m flow run runs/digits --mode auto --engine local --pack examples/optical/pack.json
-.venv/bin/python -m flow verify runs/digits
-```
 
 ## 任务与适配器
 
@@ -34,7 +31,7 @@
 
 从 solo 到冻结系统，有 7 个题目与种子组合答对了原来答错的题，另有 1 个组合退步，净增 20 个百分点，配对区间为 0 至 40 个百分点。按预先约定的验证集相对提升与登记顺序选中了 solo + retain。tuned + retain 在留出集得分更高，保持其对照身份。10 道题不足以证明改动普遍有效。
 
-本地完整证据为 `runs/optical-final/{analysis,pilot,frozen,results}.json`、`attempts/` 和 `report.md`。运行目录不随 Git 发布。可按页首命令重跑并核对结果。版本包含解释器和 SDK 版本，运行时差异可能改变摘要。
+本地历史记录为 `runs/optical-final/{analysis,pilot,frozen,results}.json`、`attempts/` 和 `report.md`。运行目录不随 Git 发布。版本包含解释器和 SDK 版本，运行时差异可能改变摘要。
 
 - 输入任务包摘要为 `689417cd357400db67026ea672b2d67283c7b1aeec9b292f0790ba2ebffcdf72`
 - 运行器摘要为 `25ec112bd80a831442dc034039d43aa06e8655a719bf2e2d0b40565a30ebbb0e`
@@ -47,7 +44,7 @@
 程序运行无需下载。重建时使用 [UCI 原始 ZIP](https://archive.ics.uci.edu/static/public/80/optical+recognition+of+handwritten+digits.zip)，SHA-256 为 `0d7b054fea010270e9b3f06411c654c5e59547732ad626381980baffe0a23fb0`。在独立副本中执行下列命令会重写本目录的生成文件。
 
 ```bash
-.venv/bin/python examples/optical/build.py /path/to/optdigits.zip
+.venv/bin/python tests/fixtures/optical/build.py /path/to/optdigits.zip
 ```
 
 [构建脚本](build.py)按原始文件顺序取样，行号从 1 开始。基础模型用训练集第 1 至 512 行做三轮 softmax 回归，微调用第 513 至 1536 行继续两轮。测试文件第 1 至 23 行留给早期工程调试。第 24 至 27 行用于开发，第 28 至 39 行用于验证，第 40 至 47 行用于独立 pilot，第 48 至 57 行用于留出评测。固定样本是公开的，使用过后若要做新的研究，应重新预先抽取未接触的任务。

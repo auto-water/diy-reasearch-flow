@@ -1,6 +1,7 @@
 {
   "task": "study",
-  "pack": "examples/optical/pack.json",
+  "workspace": "runs/selection",
+  "pack": "runs/selection/pack.json",
   "mode": "semi",
   "engine": "claude",
   "rounds": 1

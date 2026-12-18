@@ -7,7 +7,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from flow import claude
-from flow.__main__ import DEMO
 from flow.journal import Study, Stop, read, locked
 from flow.pipeline import approve, run
 from flow.report import verify
@@ -19,7 +18,7 @@ class StudyTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name) / "run"
-        self.pack = read(DEMO)
+        self.pack = read(Path(__file__).parent / "fixtures/labels.json")
         self.ctx = contextlib.redirect_stdout(io.StringIO())
         self.ctx.__enter__()
         self.addCleanup(self.ctx.__exit__, None, None, None)
